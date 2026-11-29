@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HomeBudget — Household budget, offline</title>
+<style>
+:root { --bg:#f4f6f8; --card:#ffffff; --ink:#1c2733; --muted:#64748b; --line:#e2e8f0; --green:#16a34a; --red:#dc2626; --blue:#2563eb; --amber:#d97706; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+#app { max-width:1080px; margin:0 auto; padding:24px 20px 40px; }
+header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+h1 { font-size:28px; margin:0; }
+.sub { color:var(--muted); margin:2px 0 0; }
+button, select, input { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
+button { cursor:pointer; background:var(--blue); color:#fff; border-color:var(--blue); font-weight:600; }
+button.ghost { background:#fff; color:var(--ink); border-color:var(--line); font-weight:500; }
+button.danger { background:#fff; color:var(--red); border-color:#fecaca; }
+.cards { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:20px 0; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+.card .label { color:var(--muted); font-size:13px; }
+.card .value { font-size:26px; font-weight:700; margin-top:4px; }
+.card .note { color:var(--muted); font-size:13px; }
+.pos { color:var(--green); } .neg { color:var(--red); }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:12px; }
+h2 { font-size:17px; margin:0 0 12px; }
+.bar-row { margin-bottom:12px; }
+.bar-row .top { display:flex; justify-content:space-between; font-size:14px; }
+.bar { height:10px; background:#e8edf2; border-radius:6px; overflow:hidden; margin-top:6px; }
+.bar > div { height:100%; background:var(--green); }
+.bar.over > div { background:var(--red); }
+.bar.warn > div { background:var(--amber); }
+table { width:100%; border-collapse:collapse; font-size:14px; }
+th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); }
+th { color:var(--muted); font-weight:600; }
+td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+form.add { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+form.add input, form.add select { flex:1 1 120px; }
+.goal { margin-bottom:12px; }
+.goal .top { display:flex; justify-content:space-between; font-size:14px; }
+ul.bills { list-style:none; margin:0; padding:0; }
+ul.bills li { display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px solid var(--line); font-size:14px; }
+footer { color:var(--muted); font-size:13px; text-align:center; margin-top:8px; }
+@media (max-width:720px){ .cards{grid-template-columns:1fr 1fr;} .grid2{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <h1>🏠 HomeBudget</h1>
+      <p class="sub">November 2026 · Your household budget, offline in this browser</p>
+    </div>
+    <div>
+      <button class="ghost" id="exportCsv">Export CSV</button>
+      <button class="ghost" id="snapshot">Save snapshot (PNG)</button>
+      <button class="ghost" id="resetDemo">Reset demo data</button>
+    </div>
+  </header>
+
+  <div class="cards">
+    <div class="card"><div class="label">Monthly income</div><div class="value pos" id="sumIncome">$0</div><div class="note">Salary + freelance</div></div>
+    <div class="card"><div class="label">Spent in November</div><div class="value neg" id="sumSpent">$0</div><div class="note" id="sumTxCount"></div></div>
+    <div class="card"><div class="label">Left to save</div><div class="value" id="sumLeft">$0</div><div class="note" id="sumBudgetNote"></div></div>
+    <div class="card"><div class="label">Savings rate</div><div class="value" id="sumRate">0%</div><div class="note">of income kept</div></div>
+  </div>
+
+  <div class="grid2">
+    <section>
+      <h2>Budgets by category</h2>
+      <div id="budgets"></div>
+    </section>
+    <section>
+      <h2>Spending by category</h2>
+      <canvas id="chart" width="480" height="260" style="width:100%;height:auto"></canvas>
+      <p class="sub" id="chartNote"></p>
+    </section>
+  </div>
+
+  <section>
+    <h2>Transactions</h2>
+    <label>Filter <select id="filterCat"><option value="">All categories</option></select></label>
+    <table>
+      <thead><tr><th>Date</th><th>Description</th><th>Category</th><th class="num">Amount</th><th></th></tr></thead>
+      <tbody id="txBody"></tbody>
+    </table>
+    <form class="add" id="addForm">
+      <input type="date" id="fDate" value="2026-11-29" required>
+      <input type="text" id="fDesc" placeholder="Description" required>
+      <select id="fCat"></select>
+      <select id="fType"><option value="expense">Expense</option><option value="income">Income</option></select>
+      <input type="number" id="fAmount" placeholder="Amount ($)" min="0.01" step="0.01" required>
+      <button type="submit">Add</button>
+    </form>
+  </section>
+
+  <div class="grid2">
+    <section>
+      <h2>Savings goals</h2>
+      <div id="goals"></div>
+    </section>
+    <section>
+      <h2>Recurring bills</h2>
+      <ul class="bills" id="bills"></ul>
+    </section>
+  </div>
+
+  <footer>Your data is stored only in this browser (localStorage). No account, no tracking, no network — HomeBudget works fully offline.</footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
