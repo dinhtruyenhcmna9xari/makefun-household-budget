@@ -143,7 +143,9 @@ function drawChart() {
   var canvas = document.getElementById('chart');
   var ctx = canvas.getContext('2d');
   var byCat = spentByCategory();
-  var rows = CATEGORIES.map(function (c) { return { cat: c, spent: byCat[c] || 0 }; })
+  // Use the budget groups (Dining and Fun share one line) so every
+  // expense is counted, including Dining & fun.
+  var rows = BUDGETS.map(function (b) { return { cat: b.cat, spent: byCat[b.cat] || 0 }; })
     .filter(function (r) { return r.spent > 0; })
     .sort(function (a, b) { return b.spent - a.spent; });
   ctx.clearRect(0, 0, canvas.width, canvas.height);
